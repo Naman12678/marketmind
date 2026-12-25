@@ -1,4 +1,4 @@
-import { BarChart3, FlaskConical, LayoutDashboard, LogOut, Settings as Cog, Star } from "lucide-react";
+import { BarChart3, FlaskConical, LayoutDashboard, LogOut, Rocket, Settings as Cog, Star } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { usePref } from "../lib/prefs";
@@ -9,6 +9,7 @@ const NAV = [
   { to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { to: "/watchlist", label: "Watchlist", Icon: Star },
   { to: "/research", label: "Research", Icon: FlaskConical },
+  { to: "/ipos", label: "IPOs", Icon: Rocket },
   { to: "/compare", label: "Compare", Icon: BarChart3 },
 ];
 

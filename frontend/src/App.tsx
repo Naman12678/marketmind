@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import { LoginPage, SignupPage } from "./pages/AuthPages";
 import Dashboard from "./pages/Dashboard";
 import Landing from "./pages/Landing";
+import Ipos from "./pages/Ipos";
 import Legal from "./pages/Legal";
 import NotFound from "./pages/NotFound";
 import Profile from "./pages/Profile";
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="stock/:symbol" element={<Stock />} />
           <Route path="research" element={<ResearchList />} />
           <Route path="research/:id" element={<ResearchRoom />} />
+          <Route path="ipos" element={<Ipos />} />
           <Route path="compare" element={<Compare />} />
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<Settings />} />

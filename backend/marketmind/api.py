@@ -624,7 +624,12 @@ async def research_events(run_id: str, request: Request, after: int = 0, user: d
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-# ---- app factory ---------------------------------------------------------------------------------------
+# ---- app factory ---------------------------------------------------------------------------------------# IPO Intelligence (kept in its own module)
+from . import ipo  # noqa: E402
+
+router.include_router(ipo.build(current_user))
+
+
 def create_app(settings: Settings | None = None, store: Store | None = None,
                market=None, pipeline_factory=None, mailer=None) -> FastAPI:
     settings = settings or load_settings()
