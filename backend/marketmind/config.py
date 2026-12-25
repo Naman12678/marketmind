@@ -4,8 +4,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Project root (parent of `backend/`)
-ROOT_DIR = Path(__file__).resolve().parents[2]
+# The backend folder (parent of the `marketmind` package). Local settings live in `backend/.env`.
+BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
 @dataclass
@@ -58,7 +58,7 @@ def _parse_optional_bool(raw: str | None) -> bool | None:
 
 def load_settings() -> Settings:
     load_dotenv()
-    load_dotenv(ROOT_DIR / ".env")
+    load_dotenv(BACKEND_DIR / ".env")
     return Settings(
         groq_api_key=os.getenv("GROQ_API_KEY", ""),
         groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),

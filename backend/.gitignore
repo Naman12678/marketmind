@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets and local config
+.env
+.env.local
+
+# Built frontend (created by `npm run build` in ../frontend)
+marketmind/web/
+
+.DS_Store
