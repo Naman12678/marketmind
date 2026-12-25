@@ -20,3 +20,11 @@ def test_only_official_https_links():
     assert ipo.official("https://nsearchives.nseindia.com/a.pdf")
     assert not ipo.official("http://www.sebi.gov.in/a.pdf")
     assert not ipo.official("https://sebi.gov.in.evil.com/a.pdf")
+
+
+def test_gmp_needs_company_and_figure():
+    from marketmind import ipo_market as m
+    hit = {"title": "Acme Foods IPO GMP today is ₹45", "url": "https://x"}
+    assert m.parse_gmp("Acme Foods", [hit])["value"] == 45
+    assert m.parse_gmp("Other Co", [hit]) is None
+    assert m.row({"company": "Acme", "securityType": "SME"})["type"] == "SME"

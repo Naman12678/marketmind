@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from . import agents as ag
+from . import ipo_market
 from .index import Index
 from .models import Company
 from .sources import Fetcher, TavilySearch
@@ -113,6 +114,11 @@ def job(app, rid: str, company: str, url: str) -> None:
         llm = app.state.pipeline_factory(s, app.state.store).llm
         step("Reading the offer document")
         report = research(llm, company, url, read_pdf(url), step)
+        try:
+            key = s.tavily_api_key
+            report["gmp"] = ipo_market.gmp(company, TavilySearch(key) if key else None)
+        except Exception:
+            report["gmp"] = None
         col.update_one({"id": rid}, {"$set": {"status": "completed", "report": report, "completed_at": now()}})
     except Exception as exc:
         col.update_one({"id": rid}, {"$set": {"status": "failed", "error": str(exc)}})
@@ -138,6 +144,28 @@ def build(current_user) -> APIRouter:
             cache = (datetime.now(), discover(TavilySearch(key)))
             request.app.state.ipo_cache = cache
         return cache[1]
+
+    def searcher(request: Request):
+        key = request.app.state.settings.tavily_api_key
+        return TavilySearch(key) if key else None
+
+    @router.get("/ipos/market/{tab}")
+    def market(tab: str, request: Request, user: dict = Depends(current_user)):
+        if tab not in ipo_market.PATHS:
+            raise HTTPException(404, "Unknown list.")
+        state = request.app.state
+        try:
+            return ipo_market.listing(tab, searcher(request),
+                                      lambda: state.pipeline_factory(state.settings, state.store).llm)
+        except Exception:
+            raise HTTPException(502, "IPO data is unavailable right now. Try again later.")
+
+    @router.get("/ipos/gmp")
+    def premium(name: str, request: Request, user: dict = Depends(current_user)):
+        try:
+            return {"gmp": ipo_market.gmp(name[:120], searcher(request))}
+        except Exception:
+            raise HTTPException(502, "GMP lookup failed.")
 
     @router.post("/ipo-research", status_code=202)
     def start(body: AnalyseIn, request: Request, bg: BackgroundTasks, user: dict = Depends(current_user)):
