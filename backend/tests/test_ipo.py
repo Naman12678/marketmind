@@ -28,3 +28,12 @@ def test_gmp_needs_company_and_figure():
     assert m.parse_gmp("Acme Foods", [hit])["value"] == 45
     assert m.parse_gmp("Other Co", [hit]) is None
     assert m.row({"company": "Acme", "securityType": "SME"})["type"] == "SME"
+
+
+def test_finder_picks_the_right_companys_rhp():
+    from marketmind import ipo_finder as f
+    docs = {"https://a/draft.pdf": ["Draft Red Herring Prospectus Acme Foods Limited"],
+            "https://a/other.pdf": ["Red Herring Prospectus Zed Limited"],
+            "https://a/rhp.pdf": ["Red Herring Prospectus Acme Foods Limited"]}
+    best = f.find("Acme Foods Ltd", list(docs), docs.__getitem__, lambda u: True)
+    assert best["url"].endswith("rhp.pdf") and best["type"] == "RHP"

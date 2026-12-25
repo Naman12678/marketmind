@@ -32,6 +32,7 @@ function Card({ ipo, onResearch }: { ipo: Ipo; onResearch: (name: string) => voi
 type Claim = { text: string; cite: string[]; status: string };
 type Run = {
   id: string; company: string; status: string; error?: string; progress: string[];
+  document?: { url: string; type: string; official: boolean };
   report?: {
     findings: Record<string, { role: string; stance: string; claims: Claim[] }>;
     challenges: { from: string; agent: string; point: string }[];
@@ -48,11 +49,9 @@ async function call<T>(path: string, body?: object): Promise<T> {
 }
 
 export default function Ipos() {
-  const [filings, setFilings] = useState<{ title: string; url: string }[] | null>(null);
   const [history, setHistory] = useState<Run[]>([]);
   const [run, setRun] = useState<Run | null>(null);
   const [company, setCompany] = useState("");
-  const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]>("current");
   const [lists, setLists] = useState<Record<string, List | string>>({});
@@ -65,15 +64,14 @@ export default function Ipos() {
   }, [tab, lists]);
   const list = lists[tab];
   const research = (name: string) => {
-    setCompany(name);
-    setUrl("");
-    document.getElementById("ipo-form")?.scrollIntoView({ behavior: "smooth" });
+    setError("");
+    call<{ id: string }>("/api/ipo-research", { company: name }).then((r) => open(r.id))
+      .then(() => document.getElementById("ipo-result")?.scrollIntoView({ behavior: "smooth" }))
+      .catch((x) => setError(x.message));
   };
-
   const open = useCallback((id: string) => call<Run>(`/api/ipo-research/${id}`).then(setRun).catch((e) => setError(e.message)), []);
 
   useEffect(() => {
-    call<{ title: string; url: string }[]>("/api/ipos").then(setFilings).catch((e) => { setError(e.message); setFilings([]); });
     call<Run[]>("/api/ipo-research").then(setHistory).catch(() => {});
   }, []);
 
@@ -83,17 +81,11 @@ export default function Ipos() {
     return () => clearTimeout(t);
   }, [run, open]);
 
-  const start = (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    call<{ id: string }>("/api/ipo-research", { company, url }).then((r) => open(r.id)).catch((x) => setError(x.message));
-  };
-
   const report = run?.report;
   return (
     <>
       <h1 className="pagetitle">IPO Intelligence</h1>
-      <p className="muted">Pick an official filing and five analysts will research and debate it. Research only, not advice.</p>
+      <p className="muted">Tap Research. The offer document is found and checked, then five analysts debate it. Research only, not advice.</p>
       {error && <p role="alert">{error}</p>}
 
       <div className="ipotabs">
@@ -107,28 +99,18 @@ export default function Ipos() {
           .map((i) => <Card key={`${i.name}${i.open}`} ipo={i} onResearch={research} />)}</div>
       </>}
 
-      <h2>Research an offer document</h2>
-      {filings === null ? <p role="status">Searching SEBI, NSE and BSE…</p> : filings.length === 0 ? <p className="muted">None found. Paste a link below.</p> : (
-        <ul className="filings">{filings.map((f) => (
-          <li key={f.url}>
-            <a href={f.url} target="_blank" rel="noreferrer">{f.title}</a>{" "}
-            <button type="button" onClick={() => { setUrl(f.url); if (!company) setCompany(f.title); }}>Select</button>
-          </li>))}
-        </ul>
-      )}
-
-      <form id="ipo-form" onSubmit={start} className="ipoform">
-        <input aria-label="Company name" placeholder="Company name" value={company} onChange={(e) => setCompany(e.target.value)} required />
-        <input aria-label="Offer document PDF link" placeholder="Offer document PDF link" type="url" value={url} onChange={(e) => setUrl(e.target.value)} required />
-        <button type="submit" disabled={run?.status === "running"}>Analyse IPO</button>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); research(company); }} className="ipoform">
+        <input aria-label="Company name" placeholder="Research any IPO by company name" value={company} onChange={(e) => setCompany(e.target.value)} required />
+        <button type="submit" disabled={run?.status === "running"}>Research</button>
       </form>
 
       {history.length > 0 && <div className="chips">{history.map((h) => (
         <button type="button" className="chip" key={h.id} onClick={() => void open(h.id)}>{h.company}</button>))}</div>}
 
-      {run && <section aria-live="polite">
+      {run && <section id="ipo-result" aria-live="polite">
         <h2>{run.company}: {run.status}</h2>
         {run.status === "running" && <p>{run.progress.at(-1) ?? "Starting"}…</p>}
+        {run.document && <p><a href={run.document.url} target="_blank" rel="noreferrer">{run.document.type} used</a> <span className="badge">{run.document.official ? "Exchange or SEBI" : "Other site"}</span></p>}
         {run.error && <p role="alert">{run.error}</p>}
         {report && <>
           <p className="muted small">{report.pages_read} pages read</p>

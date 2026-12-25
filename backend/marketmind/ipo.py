@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from . import agents as ag
-from . import ipo_market
+from . import ipo_finder, ipo_market
 from .index import Index
 from .models import Company
 from .sources import Fetcher, TavilySearch
@@ -46,8 +46,8 @@ def read_pdf(url: str) -> list[str]:
     fetcher = Fetcher()
     fetcher.MAX_BYTES = MAX_PDF
     body, _, final = fetcher._get(url)
-    if not official(final) or not body.startswith(b"%PDF"):
-        raise ValueError("The link is not a readable PDF on an official site.")
+    if not final.startswith("https://") or not body.startswith(b"%PDF"):
+        raise ValueError("The link is not a readable PDF.")
     from pypdf import PdfReader
     return [p.extract_text() or "" for p in PdfReader(io.BytesIO(body)).pages[:MAX_PAGES]]
 
@@ -100,10 +100,9 @@ def research(llm, company: str, url: str, pages: list[str], step) -> dict:
 
 class AnalyseIn(BaseModel):
     company: str
-    url: str
 
 
-def job(app, rid: str, company: str, url: str) -> None:
+def job(app, rid: str, company: str) -> None:
     col = app.state.store.db["ipo_research"]
 
     def step(text: str) -> None:
@@ -112,8 +111,21 @@ def job(app, rid: str, company: str, url: str) -> None:
     try:
         s = app.state.settings
         llm = app.state.pipeline_factory(s, app.state.store).llm
-        step("Reading the offer document")
-        report = research(llm, company, url, read_pdf(url), step)
+        if not s.tavily_api_key:
+            raise ValueError("Finding offer documents needs TAVILY_API_KEY.")
+        step("Searching for the offer document")
+        fetcher = Fetcher()
+        fetcher.MAX_BYTES = MAX_PDF
+        urls = ipo_finder.candidates(company, TavilySearch(s.tavily_api_key), fetcher, official)
+        step(f"Checking {len(urls)} candidate documents")
+        doc = ipo_finder.find(company, urls, read_pdf, official)
+        if not doc:
+            raise ValueError("No offer document for this company could be found and verified yet. Try again later.")
+        source = {k: doc[k] for k in ("url", "type", "official")}
+        col.update_one({"id": rid}, {"$set": {"document": source}})
+        report = research(llm, company, doc["url"], doc["pages"], step)
+        if not doc["official"]:
+            report["gaps"].insert(0, "The offer document came from a site other than SEBI, NSE or BSE.")
         try:
             key = s.tavily_api_key
             report["gmp"] = ipo_market.gmp(company, TavilySearch(key) if key else None)
@@ -170,15 +182,14 @@ def build(current_user) -> APIRouter:
     @router.post("/ipo-research", status_code=202)
     def start(body: AnalyseIn, request: Request, bg: BackgroundTasks, user: dict = Depends(current_user)):
         company = body.company.strip()[:120]
-        if not company or not official(body.url):
-            raise HTTPException(422, "Enter the company name and an https link from SEBI, NSE or BSE.")
+        if not company:
+            raise HTTPException(422, "Enter a company name.")
         c = col(request)
         if c.count_documents({"user_id": user["id"], "status": "running"}):
             raise HTTPException(409, "You already have IPO research running.")
         rid = uuid.uuid4().hex[:12]
-        c.insert_one({"id": rid, "user_id": user["id"], "company": company, "url": body.url,
-                      "status": "running", "progress": [], "created_at": now()})
-        bg.add_task(job, request.app, rid, company, body.url)
+        c.insert_one({"id": rid, "user_id": user["id"], "company": company, "status": "running", "progress": [], "created_at": now()})
+        bg.add_task(job, request.app, rid, company)
         return {"id": rid}
 
     @router.get("/ipo-research")
