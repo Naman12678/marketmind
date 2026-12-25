@@ -38,7 +38,7 @@ In EmailJS under **Account → Security**, enable **Allow EmailJS API for non-br
 ## Deploy on Vercel (separate backend project)
 
 - **Root Directory:** `backend`
-- **Entrypoint:** `api/index.py` (configured via `backend/vercel.json` with `maxDuration: 60`)
+- **Entrypoint:** `api/index.py` (configured via `backend/vercel.json` with `maxDuration: 300`)
 - Add the environment variables above in **Project Settings → Environment Variables**.
 
 > **Background research runs:** FastAPI `BackgroundTasks` (long multi-agent research jobs and live streams) can be cut off after the response returns on serverless platforms like Vercel. For uninterrupted live runs, host the backend on a persistent service such as Render, Railway, or Fly.io.

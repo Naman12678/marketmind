@@ -518,10 +518,17 @@ def _job(app: FastAPI, run_id: str, query: str) -> None:
     pipeline.run(run_id, query)
 
 
+def _expire_stale(request: Request, user: dict) -> None:
+    seconds = request.app.state.settings.run_timeout_seconds
+    if seconds:
+        request.app.state.store.expire_stale(user["id"], seconds)
+
+
 @router.post("/research", status_code=202)
 def start_research(body: ResearchIn, request: Request, bg: BackgroundTasks,
                    user: dict = Depends(current_user)):
     store: Store = request.app.state.store
+    _expire_stale(request, user)
     if store.active_count(user["id"]) >= request.app.state.settings.max_active_runs:
         raise HTTPException(409, "You already have research running. Wait for it to finish or cancel it.")
     query = body.query.strip()
@@ -534,10 +541,12 @@ def start_research(body: ResearchIn, request: Request, bg: BackgroundTasks,
 
 @router.get("/research")
 def list_research(request: Request, user: dict = Depends(current_user)):
+    _expire_stale(request, user)
     return request.app.state.store.list_runs(user["id"])
 
 
 def _own_run(request: Request, run_id: str, user: dict) -> dict:
+    _expire_stale(request, user)
     run = request.app.state.store.get(run_id, user["id"])
     if not run:
         raise HTTPException(404, "Research not found.")

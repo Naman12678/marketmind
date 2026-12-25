@@ -319,6 +319,18 @@ class Store:
             self.update(run_id, status="failed", error=msg)
         return len(docs)
 
+    def expire_stale(self, user_id: int, seconds: int) -> None:
+        """Fail this user's runs that outlived the serverless time limit."""
+        cutoff = (_now_dt() - timedelta(seconds=seconds)).isoformat()
+        docs = list(self.runs.find(
+            {"user_id": user_id, "status": {"$nin": list(TERMINAL)}, "created_at": {"$lt": cutoff}},
+            {"id": 1},
+        ))
+        for d in docs:
+            msg = "The research hit the server time limit. Please try again."
+            self.add_event(d["id"], "failed", {"error": msg})
+            self.update(d["id"], status="failed", error=msg)
+
     # ---- events --------------------------------------------------------------------
     def add_event(self, run_id: str, type_: str, data: dict) -> int:
         seq = self._next_id(f"run_seq:{run_id}")

@@ -40,6 +40,8 @@ class Settings:
     cookie_samesite: str = "lax"
     session_days: int = 14
     max_active_runs: int = 1
+    # Runs older than this are treated as dead (0 = never). Set on Vercel.
+    run_timeout_seconds: int = 0
     allowed_origins: tuple = DEFAULT_ORIGINS
 
     @property
@@ -96,5 +98,7 @@ def load_settings() -> Settings:
         require_email_verification=_parse_optional_bool(os.getenv("REQUIRE_EMAIL_VERIFICATION")),
         secure_cookies=secure_env or on_vercel or samesite == "none",
         cookie_samesite=samesite,
+        # just above maxDuration in vercel.json
+        run_timeout_seconds=320 if on_vercel else 0,
         allowed_origins=_parse_origins(os.getenv("ALLOWED_ORIGINS", "")),
     )
