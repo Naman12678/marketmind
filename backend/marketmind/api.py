@@ -1,11 +1,13 @@
 import asyncio
 import json
+import os
 from typing import Any
 import re
 from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -136,14 +138,20 @@ def current_user(request: Request) -> dict:
 
 
 def same_origin(request: Request) -> None:
-    """Reject cross-site state-changing requests (defence in depth on top of SameSite=Lax)."""
+    """Reject cross-site state-changing requests (defence in depth on top of SameSite cookies)."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
-    origin = request.headers.get("origin")
+    origin = (request.headers.get("origin") or "").rstrip("/")
     if not origin:
         return
-    allowed = request.app.state.settings.allowed_origins
-    if urlparse(origin).netloc != request.headers.get("host", "") and origin not in allowed:
+    origin_host = urlparse(origin).netloc.lower()
+    allowed = {o.rstrip("/").lower() for o in request.app.state.settings.allowed_origins}
+    hosts = {
+        (request.headers.get("host") or "").lower(),
+        (request.headers.get("x-forwarded-host") or "").split(",")[0].strip().lower(),
+    }
+    hosts.discard("")
+    if origin_host not in hosts and origin.lower() not in allowed:
         raise HTTPException(403, "Cross-site request blocked.")
 
 
@@ -177,7 +185,7 @@ def _start_session(request: Request, response: Response, user_id: int) -> None:
     token = auth.new_token()
     request.app.state.store.create_session(user_id, auth.token_hash(token), s.session_days)
     response.set_cookie(auth.COOKIE, token, max_age=s.session_days * 86400, httponly=True,
-                        samesite="lax", secure=s.secure_cookies, path="/")
+                        samesite=s.cookie_samesite, secure=s.secure_cookies, path="/")
 
 
 @router.get("/health")
@@ -309,7 +317,8 @@ def logout(request: Request, response: Response):
     token = request.cookies.get(auth.COOKIE)
     if token:
         request.app.state.store.delete_session(auth.token_hash(token))
-    response.delete_cookie(auth.COOKIE, path="/")
+    s: Settings = request.app.state.settings
+    response.delete_cookie(auth.COOKIE, path="/", samesite=s.cookie_samesite, secure=s.secure_cookies)
 
 
 @router.get("/auth/me")
@@ -341,7 +350,8 @@ def delete_account(body: DeleteAccountIn, request: Request, response: Response,
     if not auth.verify_password(body.password, user["password_hash"]):
         raise HTTPException(400, "Password is incorrect.")
     request.app.state.store.delete_user(user["id"])
-    response.delete_cookie(auth.COOKIE, path="/")
+    s: Settings = request.app.state.settings
+    response.delete_cookie(auth.COOKIE, path="/", samesite=s.cookie_samesite, secure=s.secure_cookies)
 
 
 # ---- preferences, saved comparisons, profile, export ------------------------------------------------
@@ -620,10 +630,18 @@ def create_app(settings: Settings | None = None, store: Store | None = None,
         settings.emailjs_public_key,
         settings.emailjs_private_key,
     )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.allowed_origins),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.state.login_limiter = auth.Limiter(8, 600)
     app.state.signup_limiter = auth.Limiter(10, 3600)
     app.state.otp_limiter = auth.Limiter(10, 3600)
-    app.state.store.mark_interrupted()
+    if os.getenv("VERCEL", "").lower() not in ("1", "true", "yes"):
+        app.state.store.mark_interrupted()
     app.include_router(router)
 
     if (WEB / "index.html").exists():
@@ -638,6 +656,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None,
             if path and target.is_file() and WEB.resolve() in target.parents:
                 return FileResponse(target)
             return FileResponse(WEB / "index.html")
+    else:
+        @app.get("/", include_in_schema=False)
+        def root():
+            return {"service": "MarketMind API", "status": "ok", "docs": "/api/docs"}
     return app
 
 

@@ -3,9 +3,9 @@
 import sys
 from pathlib import Path
 
-# The `marketmind` package sits one level above this `api/` folder.
+# `backend/` is the Vercel project root; add it so `marketmind` is importable.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend.marketmind.api import create_app
+from marketmind.api import create_app
 
 app = create_app()
