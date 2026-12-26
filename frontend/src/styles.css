@@ -496,3 +496,7 @@ sup.cite { font: 700 .72rem/1 var(--sans); margin-left: 1px; }
 .badge { font-size: .72rem; padding: .15rem .55rem; border: 1px solid var(--rule); border-radius: 999px; white-space: nowrap; }
 .up { color: var(--good, #2e8b57); } .down { color: var(--bad); }
 .filings { list-style: none; padding: 0; } .filings li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--rule); }
+
+.verdict { background: var(--sheet); border: 2px solid var(--ink); border-radius: 14px; padding: 1.1rem 1.25rem; margin: 1rem 0; max-width: 46rem; }
+.verdict h2 { font: 700 1.6rem/1.2 var(--serif); margin: .15rem 0 .4rem; }
+.fullreport > summary { cursor: pointer; font-weight: 700; padding: .75rem 0; }

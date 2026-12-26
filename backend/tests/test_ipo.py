@@ -72,3 +72,14 @@ def test_analyst_rating_must_be_on_the_page():
                               {"page": 1, "broker": "Geojit", "rating": "avoid", "reason": "made up"}]}
 
     assert [v["broker"] for v in c.analyst_views("Acme", S(), LLM())] == ["Motilal Oswal"]
+
+
+def test_verdict_falls_back_without_evidence_or_a_valid_call():
+    from marketmind.verdict import verdict
+
+    class LLM:
+        def complete_json(self, s, u):
+            return {"call": "Buy", "summary": "x"}
+
+    assert verdict(LLM(), "Acme", [], [])["call"] == "Not enough evidence"
+    assert verdict(LLM(), "Acme", ["a"], [])["call"] == "Not enough evidence"

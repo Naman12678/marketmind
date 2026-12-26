@@ -3,6 +3,7 @@ import time
 from urllib.parse import urlparse
 
 from . import agents as ag
+from .verdict import verdict
 from .config import Settings
 from .index import Index
 from .models import Company
@@ -139,9 +140,11 @@ class Pipeline:
         used = set(re.findall(r"\b[EM]\d+\b", body))
         report = body + "\n\n" + self._appendix(by_id, used, flagged, gaps)
 
+        short = verdict(self.llm, company.name, [c["text"] for v in verified.values() for c in v], gaps)
         result = {
+            "verdict": short,
             "company": company.__dict__,
-            "report_markdown": report,
+            "report_markdown": f"## Final verdict: {short['call']}\n\n{short['summary']}\n\n{report}",
             "body_markdown": body,
             "stances": stances,
             "outlook": outlook,

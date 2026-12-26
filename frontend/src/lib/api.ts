@@ -84,6 +84,7 @@ export interface ResearchOutlook {
 }
 export interface ResearchResult {
   company: { name: string; symbol: string; sector?: string };
+  verdict?: { call: string; summary: string };
   report_markdown: string; body_markdown?: string; stances?: Record<string, string>;
   outlook?: ResearchOutlook;
   claims_verified: Record<string, Claim[]>; claims_flagged: Array<Claim & { agent: string }>;

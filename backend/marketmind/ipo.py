@@ -12,6 +12,7 @@ from . import ipo_context, ipo_finder, ipo_market
 from .index import Index
 from .models import Company
 from .sources import Fetcher, TavilySearch
+from .verdict import verdict
 from .verify import verify_claim
 
 OFFICIAL = ("sebi.gov.in", "nseindia.com", "bseindia.com", "bsesme.com", "nsearchives.nseindia.com")
@@ -142,6 +143,9 @@ def job(app, rid: str, company: str) -> None:
         report = research(llm, company, doc["url"], doc["pages"], step, ipo_context.facts(context, doc["url"]))
         report["gaps"] = missing + market["missing"] + report["gaps"]
         report["score"] = ipo_context.score(context)
+        step("Writing the final verdict")
+        verified = [c["text"] for f in report["findings"].values() for c in f["claims"] if c["status"] == "ok"]
+        report["verdict"] = verdict(llm, company, verified, report["gaps"])
         col.update_one({"id": rid}, {"$set": {"status": "completed", "report": report, "completed_at": now()}})
     except Exception as exc:
         col.update_one({"id": rid}, {"$set": {"status": "failed", "error": str(exc)}})

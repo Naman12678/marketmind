@@ -1,3 +1,4 @@
+import Verdict from "../components/Verdict";
 import ReportPanel from "../components/IpoPanel";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
@@ -36,6 +37,7 @@ type Run = {
   document?: { url: string; type: string; official: boolean };
   context?: Parameters<typeof ReportPanel>[0]["context"];
   report?: {
+    verdict?: { call: string; summary: string };
     score?: Parameters<typeof ReportPanel>[0]["score"];
     findings: Record<string, { role: string; stance: string; claims: Claim[]; final?: Record<string, string> }>;
     challenges: { from: string; agent: string; point: string }[];
@@ -115,6 +117,8 @@ export default function Ipos() {
         {run.status === "running" && <p>{run.progress.at(-1) ?? "Starting"}…</p>}
         {run.document && <p><a href={run.document.url} target="_blank" rel="noreferrer">{run.document.type} used</a> <span className="badge">{run.document.official ? "Exchange or SEBI" : "Other site"}</span></p>}
         {run.error && <p role="alert">{run.error}</p>}
+        {report?.verdict && <Verdict v={report.verdict} />}
+        <details key={run.id} className="fullreport" open={!report?.verdict}><summary>Full research</summary>
         {run.context && <ReportPanel context={run.context} score={report?.score} />}
         {report && <>
           <p className="muted small">{report.pages_read} pages read</p>
@@ -133,6 +137,7 @@ export default function Ipos() {
           <h3>Unresolved and missing</h3>
           <ul>{report.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
         </>}
+        </details>
       </section>}
     </>
   );

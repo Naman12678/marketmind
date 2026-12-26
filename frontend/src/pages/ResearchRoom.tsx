@@ -1,3 +1,4 @@
+import Verdict from "../components/Verdict";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Download, Printer, TrendingDown, TrendingUp, Trash2 } from "lucide-react";
@@ -261,6 +262,9 @@ function Room({ run }: { run: Run }) {
       )}
       {finalStatus === "cancelled" && <div className="notice" role="status"><strong>You cancelled this research.</strong> Nothing was saved beyond what is shown here.</div>}
 
+      {result?.verdict && <Verdict v={result.verdict} />}
+      <details className="fullreport" open={!result?.verdict}>
+        <summary>Full research</summary>
       {view.collected && (
         <section aria-labelledby="ev" className="evidence-box">
           <h2 id="ev" className="sectiontitle">Evidence gathered</h2>
@@ -334,6 +338,8 @@ function Room({ run }: { run: Run }) {
           <p className="fine">For information only. This is not investment advice.</p>
         </section>
       )}
+
+      </details>
 
       {done && (
         <section aria-labelledby="mn" className="mynotes">
