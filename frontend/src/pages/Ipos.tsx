@@ -1,3 +1,4 @@
+import ReportPanel from "../components/IpoPanel";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type Gmp = { value: number; url: string } | null;
@@ -33,8 +34,10 @@ type Claim = { text: string; cite: string[]; status: string };
 type Run = {
   id: string; company: string; status: string; error?: string; progress: string[];
   document?: { url: string; type: string; official: boolean };
+  context?: Parameters<typeof ReportPanel>[0]["context"];
   report?: {
-    findings: Record<string, { role: string; stance: string; claims: Claim[] }>;
+    score?: Parameters<typeof ReportPanel>[0]["score"];
+    findings: Record<string, { role: string; stance: string; claims: Claim[]; final?: Record<string, string> }>;
     challenges: { from: string; agent: string; point: string }[];
     gaps: string[]; pages_read: number;
     gmp?: Gmp; evidence: Record<string, { url: string; source: string }>;
@@ -112,13 +115,14 @@ export default function Ipos() {
         {run.status === "running" && <p>{run.progress.at(-1) ?? "Starting"}…</p>}
         {run.document && <p><a href={run.document.url} target="_blank" rel="noreferrer">{run.document.type} used</a> <span className="badge">{run.document.official ? "Exchange or SEBI" : "Other site"}</span></p>}
         {run.error && <p role="alert">{run.error}</p>}
+        {run.context && <ReportPanel context={run.context} score={report?.score} />}
         {report && <>
           <p className="muted small">{report.pages_read} pages read</p>
-          <p className="ipocard">{report.gmp ? <>Unofficial GMP at research time: <b>₹{report.gmp.value}</b> <a href={report.gmp.url} target="_blank" rel="noreferrer">source</a></> : "No GMP found at research time."}</p>
           {Object.entries(report.findings).map(([k, f]) => (
             <details key={k} className="ipocard" open>
               <summary className="strong">{f.role}</summary>
               <p>{f.stance}</p>
+              {f.final && <p><b>Final ({f.final.confidence} confidence):</b> {f.final.position} {f.final.response} {f.final.changed}</p>}
               <ul>{f.claims.map((c, i) => (
                 <li key={i}>{c.text} {c.cite.map((id) => report.evidence[id] && <a key={id} href={report.evidence[id].url} target="_blank" rel="noreferrer" title={report.evidence[id].source}>[{id}] </a>)}
                   {c.status !== "ok" && <span className="muted small">(unverified: {c.status.replaceAll("_", " ")})</span>}</li>))}

@@ -37,3 +37,38 @@ def test_finder_picks_the_right_companys_rhp():
             "https://a/rhp.pdf": ["Red Herring Prospectus Acme Foods Limited"]}
     best = f.find("Acme Foods Ltd", list(docs), docs.__getitem__, lambda u: True)
     assert best["url"].endswith("rhp.pdf") and best["type"] == "RHP"
+
+
+def test_financials_are_checked_and_scored():
+    from marketmind import ipo_context as c
+
+    class LLM:
+        def complete_json(self, s, u):
+            return {"unit": "crore", "periods": [{"period": "FY2025", "page": 1, "revenue": "100", "pat": "999"},
+                                                 {"period": "FY2026", "page": 1, "revenue": "150", "pat": "15"}]}
+
+    fin = c.extract_financials(LLM(), ["Revenue from operations 150 100 Profit 15"])
+    m = c.metrics(fin)
+    assert m["revenue_growth_pct"] == 50 and m["net_margin_pct"] == 10
+    assert "pat" not in fin["periods"][1]
+    assert c.score({"metrics": m, "market": {"gmp": None, "issue": {}}})["coverage_pct"] == 15
+
+
+def test_research_runs_without_a_document():
+    out = ipo.research(FakeLLM(), "Acme", "", [], lambda s: None, [("GMP Rs 10", "gmp", "https://x")])
+    assert len(out["findings"]) == 5
+
+
+def test_analyst_rating_must_be_on_the_page():
+    from marketmind import ipo_context as c
+
+    class S:
+        def search(self, q, n):
+            return [{"title": "Acme IPO", "url": "https://x", "content": "Motilal Oswal says subscribe"}]
+
+    class LLM:
+        def complete_json(self, s, u):
+            return {"views": [{"page": 1, "broker": "Motilal Oswal", "rating": "subscribe", "reason": "growth"},
+                              {"page": 1, "broker": "Geojit", "rating": "avoid", "reason": "made up"}]}
+
+    assert [v["broker"] for v in c.analyst_views("Acme", S(), LLM())] == ["Motilal Oswal"]
